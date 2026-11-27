@@ -4,6 +4,7 @@ export default {
 		install: ["hutch", "install", "--frozen-lockfile"],
 		start: ["hutch", "electrobun", "dev"],
 		dev: ["hutch", "electrobun", "dev", "--watch"],
+		bump: ["bun", "scripts/bump-version.ts"],
 		"build:dev": ["hutch", "electrobun", "build", "--env=dev"],
 		"build:canary": ["bun", "scripts/release.ts", "canary"],
 		build: ["bun", "scripts/release.ts", "stable"],

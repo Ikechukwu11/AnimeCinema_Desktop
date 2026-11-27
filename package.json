@@ -5,6 +5,7 @@
 	"scripts": {
 		"dev": "hutch electrobun dev --watch",
 		"start": "hutch electrobun dev",
+		"bump": "bun scripts/bump-version.ts",
 		"build": "bun scripts/release.ts stable",
 		"build:canary": "bun scripts/release.ts canary",
 		"build:dev": "hutch electrobun build --env=dev",

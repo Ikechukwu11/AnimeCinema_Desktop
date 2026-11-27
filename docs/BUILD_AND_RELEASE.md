@@ -311,15 +311,33 @@ Set `"action"` before pushing (or override it manually from the GitHub Actions *
 | **`"release"`** | Compiles Windows & Linux installers (`AnimeCinema-Setup-win-x64.exe`), Portable ZIP (`AnimeCinema-Portable-win-x64.zip`), and Linux bundles, and publishes them to your repository's **GitHub Releases** page **without** `*-update.json` OTA manifest files. | **Yes** (Installers & Portable ZIP only) | **No** |
 | **`"release-ota"`** | Compiles everything in `"release"` **plus** `stable-win-x64-update.json`, `stable-linux-x64-update.json`, and `.tar.zst` OTA bundles with [CHANGELOG.md](../CHANGELOG.md) notes embedded, and publishes them to **GitHub Releases**. *(Pushing a `v*` git tag also triggers `"release-ota"` automatically).* | **Yes** (Full Installers + Portable ZIP + OTA Feed) | **Yes** |
 
-### 7.2 Documenting Release Notes (`CHANGELOG.md`)
-Whenever you release a new version (e.g., `1.1.0`):
+### 7.2 Automated Version Bump & Changelog Command (`bun run bump`)
+Instead of manually editing multiple files when releasing a new version, use the `bump` script in [package.json](../package.json) ([scripts/bump-version.ts](../scripts/bump-version.ts)):
 
-1. Add a new `## [1.1.0] - YYYY-MM-DD` section at the top of [CHANGELOG.md](../CHANGELOG.md).
-2. Update `app.version` to `"1.1.0"` in [electrobun.config.ts](../electrobun.config.ts).
-3. When `hutch run release` (`scripts/release.ts`) runs:
-   - [scripts/changelog.ts](../scripts/changelog.ts) automatically parses the `## [1.1.0]` section from `CHANGELOG.md` and embeds it into `stable-win-x64-update.json` (and `stable-linux-x64-update.json`) under `"releaseNotes"` along with `"publishedAt"` and the exact `.tar.zst` byte size.
-   - Users running AnimeCinema immediately see your formatted changelog notes inside the in-app **OTA Update Dock** before clicking **Download in Background**.
-   - In GitHub Actions (`"action": "release-ota"`), the exact same `CHANGELOG.md` section is used as the body of the published GitHub Release.
+```powershell
+# Bump to an explicit version (updates package.json, electrobun.config.ts, InstallerStub.cs, and CHANGELOG.md)
+bun run bump 1.0.2
+
+# Or bump automatically by semver increment (patch | minor | major)
+bun run bump patch
+bun run bump minor
+bun run bump major
+
+# Pass a custom changelog note and set release-control.json action in one command:
+bun run bump 1.0.2 --note="Added new servers & improved player startup" --action=release-ota
+```
+
+What `bun run bump <version>` updates in lockstep:
+1. `package.json` (`"version"`)
+2. `electrobun.config.ts` (`app.version`)
+3. `scripts/installer/InstallerStub.cs` (`AssemblyVersion`, `AssemblyFileVersion`, `AppVersion`, and the Setup window title)
+4. `CHANGELOG.md` (automatically prepends a dated `## [<version>] - YYYY-MM-DD` section if one doesn't exist yet)
+5. `release-control.json` (when `--action=release-ota`, `--action=release`, `--action=build`, or `--action=skip` is provided)
+
+When `hutch run release` (`scripts/release.ts`) runs:
+- [scripts/changelog.ts](../scripts/changelog.ts) automatically parses the `## [<version>]` section from `CHANGELOG.md` and embeds it into `stable-win-x64-update.json` (and `stable-linux-x64-update.json`) under `"releaseNotes"` along with `"publishedAt"` and the exact `.tar.zst` byte size.
+- Users running AnimeCinema immediately see your formatted changelog notes inside the in-app **OTA Update Dock** before clicking **Download in Background**.
+- In GitHub Actions (`"action": "release-ota"` or `"release"`), the exact same `CHANGELOG.md` section is used as the body of the published GitHub Release.
 
 ### 7.3 Configured GitHub Repository OTA Feed URL
 Your repository (`https://github.com/Ikechukwu11/AnimeCinema_Desktop`) is now wired into both [electrobun.config.ts](../electrobun.config.ts) and [src/bun/repositories/userData.ts](../src/bun/repositories/userData.ts):
