@@ -171,6 +171,9 @@ function mapHistoryRow(row: RawHistoryRow): WatchHistoryItem {
 	};
 }
 
+export const DEFAULT_OTA_FEED_URL =
+	"https://github.com/Ikechukwu11/AnimeCinema_Desktop/releases/latest/download";
+
 const DEFAULT_PREFERENCES: AppPreferences = {
 	defaultProvider: "megabuzz",
 	defaultTrack: "dub",
@@ -181,7 +184,7 @@ const DEFAULT_PREFERENCES: AppPreferences = {
 	autoCheckUpdates: true,
 	autoDownloadUpdates: false,
 	autoApplyOnClose: true,
-	otaFeedUrl: "",
+	otaFeedUrl: DEFAULT_OTA_FEED_URL,
 };
 
 export class LocalSqliteUserDataRepository implements UserDataRepository {
@@ -480,7 +483,7 @@ export class LocalSqliteUserDataRepository implements UserDataRepository {
 		const autoCheckUpdates = this.getPreference("autoCheckUpdates", "true") !== "false";
 		const autoDownloadUpdates = this.getPreference("autoDownloadUpdates", "false") === "true";
 		const autoApplyOnClose = this.getPreference("autoApplyOnClose", "true") !== "false";
-		const otaFeedUrl = this.getPreference("otaFeedUrl", "").trim();
+		const otaFeedUrl = this.getPreference("otaFeedUrl", DEFAULT_OTA_FEED_URL).trim() || DEFAULT_OTA_FEED_URL;
 
 		return {
 			defaultProvider,

@@ -19,6 +19,7 @@ on:
           - "skip"
           - "test-only"
           - "build"
+          - "release"
           - "release-ota"
       channel_override:
         description: "Override release channel (stable or canary)"
@@ -109,7 +110,7 @@ jobs:
   build-windows:
     name: Build Windows (win-x64)
     needs: [gate, test]
-    if: ${{ (needs.gate.outputs.action == 'build' || needs.gate.outputs.action == 'release-ota') && needs.gate.outputs.win_enabled == 'true' }}
+    if: ${{ (needs.gate.outputs.action == 'build' || needs.gate.outputs.action == 'release' || needs.gate.outputs.action == 'release-ota') && needs.gate.outputs.win_enabled == 'true' }}
     runs-on: windows-latest
     steps:
       - name: Checkout repository
@@ -140,7 +141,7 @@ jobs:
   build-linux:
     name: Build Linux (linux-x64)
     needs: [gate, test]
-    if: ${{ (needs.gate.outputs.action == 'build' || needs.gate.outputs.action == 'release-ota') && needs.gate.outputs.linux_enabled == 'true' }}
+    if: ${{ (needs.gate.outputs.action == 'build' || needs.gate.outputs.action == 'release' || needs.gate.outputs.action == 'release-ota') && needs.gate.outputs.linux_enabled == 'true' }}
     runs-on: ubuntu-24.04
     steps:
       - name: Checkout repository
@@ -174,10 +175,10 @@ jobs:
           path: |
             artifacts/*-linux-x64-*
 
-  publish-ota-release:
-    name: Publish GitHub Release & OTA Feed
+  publish-github-release:
+    name: Publish to GitHub Releases
     needs: [gate, build-windows, build-linux]
-    if: ${{ always() && needs.gate.outputs.action == 'release-ota' && (needs.build-windows.result == 'success' || needs.build-linux.result == 'success') }}
+    if: ${{ always() && (needs.gate.outputs.action == 'release' || needs.gate.outputs.action == 'release-ota') && (needs.build-windows.result == 'success' || needs.build-linux.result == 'success') }}
     runs-on: ubuntu-24.04
     steps:
       - name: Checkout repository
@@ -194,12 +195,21 @@ jobs:
           path: release-assets
           merge-multiple: true
 
+      - name: Filter Assets for Normal Release vs OTA Release
+        if: ${{ needs.gate.outputs.action == 'release' }}
+        run: |
+          # For a normal 'release' (non-OTA), remove *-update.json and *-checksum.json
+          # so the installers & portable ZIP are published to GitHub Releases without
+          # triggering in-app OTA update notifications on existing clients.
+          rm -f release-assets/*-update.json release-assets/*-checksum.json
+          ls -la release-assets/
+
       - name: Extract Release Notes from CHANGELOG.md
         run: |
           bun scripts/changelog.ts "${{ needs.gate.outputs.version }}" release-notes.md
           cat release-notes.md
 
-      - name: Create / Update GitHub Release (OTA Feed Endpoint)
+      - name: Create / Update GitHub Release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ needs.gate.outputs.version }}
@@ -210,4 +220,3 @@ jobs:
           files: |
             release-assets/*
             CHANGELOG.md
-

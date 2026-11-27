@@ -35,6 +35,7 @@ export default {
 		},
 	},
 	release: {
+		baseUrl: "https://github.com/Ikechukwu11/AnimeCinema_Desktop/releases/latest/download",
 		generatePatch: false,
 	},
 	scripts: {

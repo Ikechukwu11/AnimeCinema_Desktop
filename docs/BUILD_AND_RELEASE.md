@@ -303,12 +303,13 @@ Open [release-control.json](../release-control.json):
 
 Set `"action"` before pushing (or override it manually from the GitHub Actions **"Run workflow"** tab):
 
-| `"action"` Value | What GitHub Actions Does on Push |
-| :--- | :--- |
-| **`"skip"`** *(default)* | Exits in ~3 seconds at the `gate` job. Nothing is built or released on normal code pushes. |
-| **`"test-only"`** | Runs `bun test` on Ubuntu to verify all unit and integration tests without compiling desktop installers. |
-| **`"build"`** | Runs tests and compiles the Windows (`win-x64`) and/or Linux (`linux-x64`) bundles, uploading them as downloadable workflow run artifacts without publishing a public GitHub Release. |
-| **`"release-ota"`** | Runs tests, compiles Windows & Linux installers + `.tar.zst` OTA bundles, embeds the matching version's notes from [CHANGELOG.md](../CHANGELOG.md) into `*-update.json`, and publishes a GitHub Release at `v<app.version>` so existing users receive the OTA update notification automatically. *(Pushing a `v*` git tag also triggers `"release-ota"` automatically).* |
+| `"action"` Value | What GitHub Actions Does on Push | Uploaded to Public GitHub Releases? | Triggers In-App OTA Update? |
+| :--- | :--- | :--- | :--- |
+| **`"skip"`** *(default)* | Exits in ~3 seconds at the `gate` job. Nothing is built or released on normal code pushes. | No | No |
+| **`"test-only"`** | Runs `bun test` on Ubuntu to verify all unit and integration tests without compiling desktop installers. | No | No |
+| **`"build"`** | Compiles Windows (`win-x64`) & Linux (`linux-x64`) bundles and attaches them privately to the **GitHub Actions workflow run summary** (`Actions` tab → artifacts download) for testing. | **No** (Actions tab only) | No |
+| **`"release"`** | Compiles Windows & Linux installers (`AnimeCinema-Setup-win-x64.exe`), Portable ZIP (`AnimeCinema-Portable-win-x64.zip`), and Linux bundles, and publishes them to your repository's **GitHub Releases** page **without** `*-update.json` OTA manifest files. | **Yes** (Installers & Portable ZIP only) | **No** |
+| **`"release-ota"`** | Compiles everything in `"release"` **plus** `stable-win-x64-update.json`, `stable-linux-x64-update.json`, and `.tar.zst` OTA bundles with [CHANGELOG.md](../CHANGELOG.md) notes embedded, and publishes them to **GitHub Releases**. *(Pushing a `v*` git tag also triggers `"release-ota"` automatically).* | **Yes** (Full Installers + Portable ZIP + OTA Feed) | **Yes** |
 
 ### 7.2 Documenting Release Notes (`CHANGELOG.md`)
 Whenever you release a new version (e.g., `1.1.0`):
@@ -320,18 +321,13 @@ Whenever you release a new version (e.g., `1.1.0`):
    - Users running AnimeCinema immediately see your formatted changelog notes inside the in-app **OTA Update Dock** before clicking **Download in Background**.
    - In GitHub Actions (`"action": "release-ota"`), the exact same `CHANGELOG.md` section is used as the body of the published GitHub Release.
 
-### 7.3 Connecting Your GitHub Repository URL to OTA After Your First Push
-Once you push this repository to GitHub (for example, `https://github.com/<your-username>/AnimeCinema`):
+### 7.3 Configured GitHub Repository OTA Feed URL
+Your repository (`https://github.com/Ikechukwu11/AnimeCinema_Desktop`) is now wired into both [electrobun.config.ts](../electrobun.config.ts) and [src/bun/repositories/userData.ts](../src/bun/repositories/userData.ts):
 
-1. Your static GitHub Releases OTA feed base URL will be:
-   ```text
-   https://github.com/<your-username>/AnimeCinema/releases/latest/download
-   ```
-2. Set `release.baseUrl` in [electrobun.config.ts](../electrobun.config.ts) (or paste it into **Profile & Settings → Software Updates (OTA) → OTA Release Feed URL**):
-   ```ts
-   release: {
-       baseUrl: "https://github.com/<your-username>/AnimeCinema/releases/latest/download",
-       generatePatch: false, // Set to true once v1.0.0 is published on GitHub Releases
-   }
-   ```
+```ts
+release: {
+    baseUrl: "https://github.com/Ikechukwu11/AnimeCinema_Desktop/releases/latest/download",
+    generatePatch: false, // Set to true once v1.0.0 is published on GitHub Releases
+}
+```
 

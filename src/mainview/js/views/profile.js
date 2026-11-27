@@ -281,7 +281,7 @@ export async function renderProfileView(ctx) {
 								class="input-control"
 								style="padding:8px 12px;font-size:13px;"
 								type="url"
-								placeholder="https://github.com/your-org/animecinema/releases/latest/download"
+								placeholder="https://github.com/Ikechukwu11/AnimeCinema_Desktop/releases/latest/download"
 								value="${escapeHtml(prefs.otaFeedUrl || "")}"
 							/>
 							<button type="button" id="prof-ota-feed-save" class="btn btn-surface btn-sm">Save Feed URL</button>
