@@ -1,0 +1,14 @@
+{
+	"$schema": "./docs/release-control.schema.json",
+	"action": "skip",
+	"channel": "stable",
+	"platforms": ["win-x64", "linux-x64"],
+	"draft": false,
+	"prerelease": false,
+	"_instructions": {
+		"action": "Set to 'skip' (do nothing on push), 'test-only' (run unit tests only), 'build' (compile & upload workflow artifacts without creating a GitHub Release), or 'release-ota' (build Windows/Linux installers + OTA .tar.zst/update.json with CHANGELOG.md notes and publish a GitHub Release).",
+		"channel": "Set to 'stable' or 'canary'.",
+		"platforms": "Array containing 'win-x64', 'linux-x64', or both."
+	}
+}
+

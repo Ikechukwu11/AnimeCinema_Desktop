@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en" data-scheme="dark">
+<head>
+	<meta charset="UTF-8" />
+	<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+	<title>AnimeCinema</title>
+	<link rel="preconnect" href="https://fonts.googleapis.com" />
+	<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+	<link
+		href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Inter:wght@400;500;600;700;800&display=swap"
+		rel="stylesheet"
+	/>
+	<link rel="icon" href="views://mainview/assets/favicon.ico" />
+	<link rel="stylesheet" href="views://mainview/styles/tokens.css" />
+	<link rel="stylesheet" href="views://mainview/styles/layout.css" />
+	<link rel="stylesheet" href="views://mainview/styles/components.css" />
+</head>
+<body>
+	<div id="app-shell" class="app-shell">
+		<!-- Left Navigation Sidebar -->
+		<aside id="sidebar" class="sidebar">
+			<div class="sidebar-brand" data-nav="/browse" role="button" tabindex="0">
+				<div class="brand-mark" style="background:transparent;padding:0;overflow:hidden;">
+					<img src="views://mainview/assets/logo.png" alt="AnimeCinema" style="width:100%;height:100%;object-fit:cover;border-radius:var(--radius-md);" />
+				</div>
+				<div class="brand-text">
+					<span class="brand-name">AnimeCinema</span>
+					<span class="brand-sub">Desktop</span>
+				</div>
+			</div>
+
+			<nav class="sidebar-nav" aria-label="Main navigation">
+				<button class="nav-item active" data-route="browse" data-nav="/browse">
+					<span class="nav-icon" data-icon="home"></span>
+					<span class="nav-label">Browse</span>
+				</button>
+				<button class="nav-item" data-route="search" data-nav="/search">
+					<span class="nav-icon" data-icon="search"></span>
+					<span class="nav-label">Search &amp; Discover</span>
+				</button>
+				<button class="nav-item" data-route="catalog" data-nav="/catalog">
+					<span class="nav-icon" data-icon="bookmark"></span>
+					<span class="nav-label">My Catalog</span>
+					<span id="sidebar-watchlist-badge" class="nav-badge hidden">0</span>
+				</button>
+				<button class="nav-item" data-route="profile" data-nav="/profile">
+					<span class="nav-icon" data-icon="settings"></span>
+					<span class="nav-label">Profile &amp; Settings</span>
+				</button>
+			</nav>
+
+			<div class="sidebar-footer">
+				<div class="theme-pill-card">
+					<div class="theme-pill-info">
+						<span class="theme-dot"></span>
+						<span id="sidebar-theme-label" class="theme-pill-label">Crimson Noir</span>
+					</div>
+					<button
+						id="scheme-toggle-btn"
+						class="icon-btn-sm"
+						title="Toggle Dark / Light mode"
+						aria-label="Toggle Dark / Light mode"
+					></button>
+				</div>
+			</div>
+		</aside>
+
+		<!-- Main Workspace -->
+		<div class="workspace">
+			<header id="topbar" class="topbar electrobun-webkit-app-region-drag">
+				<div class="topbar-left">
+					<div class="history-controls electrobun-webkit-app-region-no-drag">
+						<button type="button" id="nav-back-btn" class="icon-btn" title="Back (Alt+Left)" aria-label="Back" disabled></button>
+						<button type="button" id="nav-fwd-btn" class="icon-btn" title="Forward (Alt+Right)" aria-label="Forward" disabled></button>
+					</div>
+					<h1 id="topbar-title" class="topbar-title">Browse</h1>
+				</div>
+
+				<div class="topbar-right electrobun-webkit-app-region-no-drag">
+					<form id="quick-search-form" class="quick-search">
+						<span class="quick-search-icon" data-icon="search"></span>
+						<input
+							id="quick-search-input"
+							type="search"
+							placeholder="Search anime..."
+							autocomplete="off"
+						/>
+						<kbd class="shortcut-kbd">Ctrl+K</kbd>
+					</form>
+					<button type="button" id="topbar-ota-pill" class="ota-topbar-pill hidden" title="Software Update Status"></button>
+					<button type="button" id="topbar-refresh-btn" class="icon-btn" title="Refresh current view" aria-label="Refresh"></button>
+					<div class="window-controls" aria-label="Window controls">
+						<button type="button" id="win-min-btn" class="win-ctrl-btn" title="Minimize" aria-label="Minimize"></button>
+						<button type="button" id="win-max-btn" class="win-ctrl-btn" title="Maximize" aria-label="Maximize"></button>
+						<button type="button" id="win-close-btn" class="win-ctrl-btn win-ctrl-close" title="Close" aria-label="Close"></button>
+					</div>
+				</div>
+			</header>
+
+			<main id="view-root" class="view-root"></main>
+		</div>
+	</div>
+
+	<div id="modal-root" class="modal-root hidden" aria-hidden="true"></div>
+	<div id="ota-dock-root" class="ota-dock-root hidden" aria-live="polite"></div>
+	<div id="toast-root" class="toast-root" aria-live="polite"></div>
+
+	<script type="module" src="views://mainview/index.js"></script>
+</body>
+</html>

@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8" />
+	<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+	<title>AnimeCinema Player</title>
+	<script src="views://player/preload.js"></script>
+	<style>
+		* {
+			box-sizing: border-box;
+		}
+		html,
+		body {
+			margin: 0;
+			padding: 0;
+			width: 100%;
+			height: 100%;
+			background: #000;
+			overflow: hidden;
+			font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+			color: #f3f4f6;
+		}
+		#anime-embed-frame {
+			position: fixed;
+			inset: 0;
+			width: 100%;
+			height: 100%;
+			border: 0;
+			background: #000;
+		}
+		#player-loading {
+			position: fixed;
+			inset: 0;
+			display: flex;
+			flex-direction: column;
+			align-items: center;
+			justify-content: center;
+			gap: 12px;
+			background: rgba(11, 13, 16, 0.94);
+			z-index: 10;
+			transition: opacity 0.25s ease, visibility 0.25s ease;
+		}
+		#player-loading.is-hidden {
+			opacity: 0;
+			visibility: hidden;
+			pointer-events: none;
+		}
+		.spinner {
+			width: 36px;
+			height: 36px;
+			border: 3px solid rgba(255, 255, 255, 0.14);
+			border-top-color: #e50914;
+			border-radius: 9999px;
+			animation: spin 0.75s linear infinite;
+		}
+		.loading-label {
+			font-size: 13px;
+			font-weight: 600;
+			letter-spacing: 0.02em;
+			color: #d1d5db;
+		}
+		#player-error {
+			position: fixed;
+			inset: 0;
+			display: none;
+			flex-direction: column;
+			align-items: center;
+			justify-content: center;
+			gap: 10px;
+			padding: 24px;
+			text-align: center;
+			background: #0b0d10;
+			color: #e5e7eb;
+			z-index: 20;
+		}
+		#player-error.is-visible {
+			display: flex;
+		}
+		@keyframes spin {
+			to {
+				transform: rotate(360deg);
+			}
+		}
+	</style>
+</head>
+<body>
+	<iframe
+		id="anime-embed-frame"
+		allowfullscreen="true"
+		webkitallowfullscreen="true"
+		mozallowfullscreen="true"
+		allow="autoplay; encrypted-media; fullscreen; picture-in-picture"
+		referrerpolicy="no-referrer"
+	></iframe>
+
+	<div id="player-loading">
+		<div class="spinner"></div>
+		<div class="loading-label" id="loading-label">Loading Stream...</div>
+	</div>
+
+	<div id="player-error">
+		<strong style="font-size: 15px;">Stream Unavailable</strong>
+		<span id="player-error-msg" style="font-size: 13px; color: #9ca3af;"></span>
+	</div>
+
+	<script>
+		(function () {
+			var ALLOWED_STREAM_HOSTS = [
+				"megaplay.buzz",
+				"animeembed.com",
+				"tryembed.com",
+				"tryembed.us.cc",
+				"vidnest.fun",
+				"megacloud.tv",
+				"megacloud.blog",
+				"rapid-cloud.co",
+				"vidstream.pro",
+				"player.videasy.net",
+				"vidsrc.cc"
+			];
+
+			function isAllowedStreamUrl(rawUrl) {
+				try {
+					var parsed = new URL(rawUrl);
+					if (parsed.protocol !== "https:" && parsed.protocol !== "http:") {
+						return false;
+					}
+					var host = parsed.hostname.toLowerCase();
+					return ALLOWED_STREAM_HOSTS.some(function (allowed) {
+						return host === allowed || host.endsWith("." + allowed);
+					});
+				} catch (_e) {
+					return false;
+				}
+			}
+
+			var frame = document.getElementById("anime-embed-frame");
+			var loadingEl = document.getElementById("player-loading");
+			var errorEl = document.getElementById("player-error");
+			var errorMsgEl = document.getElementById("player-error-msg");
+
+			function hideLoading() {
+				if (loadingEl) {
+					loadingEl.classList.add("is-hidden");
+				}
+			}
+
+			function showError(msg) {
+				hideLoading();
+				if (errorMsgEl) errorMsgEl.textContent = msg || "Blocked untrusted stream host.";
+				if (errorEl) errorEl.classList.add("is-visible");
+			}
+
+			var params = new URLSearchParams(window.location.search);
+			var targetSrc = params.get("src") || "";
+
+			if (!targetSrc || !isAllowedStreamUrl(targetSrc)) {
+				showError("This stream host is not in the trusted provider allowlist.");
+			} else {
+				frame.addEventListener("load", function () {
+					hideLoading();
+				});
+				setTimeout(hideLoading, 4500);
+				frame.src = targetSrc;
+			}
+
+			var lastSentEpochMs = 0;
+
+			function sendProgressToHost(currentTime, duration, eventName) {
+				var now = Date.now();
+				var isTerminalEvent = eventName === "ended" || eventName === "pause";
+				if (!isTerminalEvent && now - lastSentEpochMs < 10000) {
+					return;
+				}
+				if (currentTime <= 0 && !isTerminalEvent) {
+					return;
+				}
+				lastSentEpochMs = now;
+
+				if (typeof window.__electrobunSendToHost === "function") {
+					window.__electrobunSendToHost({
+						type: "player-progress",
+						currentTime: Math.max(0, Math.round(currentTime)),
+						duration: Math.max(0, Math.round(duration)),
+						eventType: String(eventName || "timeupdate"),
+					});
+				}
+			}
+
+			window.addEventListener("message", function (event) {
+				try {
+					var payload = typeof event.data === "string" ? JSON.parse(event.data) : event.data;
+					if (!payload || typeof payload !== "object") return;
+
+					var currentTime = 0;
+					var duration = 0;
+					var eventName = "timeupdate";
+
+					// 1. AnimeEmbed / TryEmbed format
+					if (payload.channel === "animeembed" || payload.channel === "tryembed") {
+						eventName = payload.event || "progress";
+						var d = payload.data || {};
+						currentTime = Number(d.currentTime || d.time || 0);
+						duration = Number(d.duration || 0);
+					}
+					// 2. Vidnest / MegaBuzz / Videasy PLAYER_EVENT format
+					else if (payload.type === "PLAYER_EVENT" && payload.data) {
+						eventName = payload.data.event || "timeupdate";
+						currentTime = Number(
+							payload.data.currentTime || payload.data.timestamp || payload.data.time || 0
+						);
+						duration = Number(payload.data.duration || 0);
+					}
+					// 3. Vidnest MEDIA_DATA format
+					else if (payload.type === "MEDIA_DATA" && payload.data && payload.data.progress) {
+						eventName = "progress";
+						currentTime = Number(payload.data.progress.watched || 0);
+						duration = Number(payload.data.progress.duration || 0);
+					}
+					// 4. MegaBuzz / MegaCloud direct event format
+					else if (payload.event || payload.currentTime || payload.time) {
+						eventName = payload.event || "timeupdate";
+						currentTime = Number(
+							payload.currentTime ||
+								payload.time ||
+								(payload.data && (payload.data.currentTime || payload.data.time)) ||
+								0
+						);
+						duration = Number(
+							payload.duration || (payload.data && payload.data.duration) || 0
+						);
+					}
+
+					if (currentTime > 0 || eventName === "ended" || eventName === "pause") {
+						sendProgressToHost(currentTime, duration, eventName);
+					}
+				} catch (_err) {
+					// Ignore non-JSON postMessage traffic
+				}
+			});
+		})();
+	</script>
+</body>
+</html>

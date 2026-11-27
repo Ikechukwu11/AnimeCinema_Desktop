@@ -1,0 +1,213 @@
+name: Controlled Build & OTA Release
+
+on:
+  push:
+    branches:
+      - main
+      - master
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      action_override:
+        description: "Override release-control.json action"
+        required: false
+        default: ""
+        type: choice
+        options:
+          - ""
+          - "skip"
+          - "test-only"
+          - "build"
+          - "release-ota"
+      channel_override:
+        description: "Override release channel (stable or canary)"
+        required: false
+        default: ""
+        type: choice
+        options:
+          - ""
+          - "stable"
+          - "canary"
+
+permissions:
+  contents: write
+
+jobs:
+  gate:
+    name: Check release-control.json Gate
+    runs-on: ubuntu-24.04
+    outputs:
+      action: ${{ steps.check.outputs.action }}
+      channel: ${{ steps.check.outputs.channel }}
+      version: ${{ steps.check.outputs.version }}
+      win_enabled: ${{ steps.check.outputs.win_enabled }}
+      linux_enabled: ${{ steps.check.outputs.linux_enabled }}
+      draft: ${{ steps.check.outputs.draft }}
+      prerelease: ${{ steps.check.outputs.prerelease }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - name: Evaluate release-control.json & app version
+        id: check
+        run: |
+          bun -e '
+            import { readFileSync, appendFileSync } from "node:fs";
+            const ctrl = JSON.parse(readFileSync("release-control.json", "utf-8"));
+            const ebCfg = readFileSync("electrobun.config.ts", "utf-8");
+            const verMatch = ebCfg.match(/version:\s*"([^"]+)"/);
+            const version = verMatch ? verMatch[1] : "1.0.0";
+
+            const overrideAction = "${{ github.event.inputs.action_override }}".trim();
+            const overrideChannel = "${{ github.event.inputs.channel_override }}".trim();
+            const isTagPush = "${{ github.ref_type }}" === "tag";
+
+            let action = overrideAction || ctrl.action || "skip";
+            if (isTagPush && action === "skip") {
+              action = "release-ota";
+            }
+            const channel = overrideChannel || ctrl.channel || "stable";
+            const platforms = Array.isArray(ctrl.platforms) ? ctrl.platforms : ["win-x64", "linux-x64"];
+
+            const out = [
+              `action=${action}`,
+              `channel=${channel}`,
+              `version=${version}`,
+              `win_enabled=${platforms.includes("win-x64")}`,
+              `linux_enabled=${platforms.includes("linux-x64")}`,
+              `draft=${Boolean(ctrl.draft)}`,
+              `prerelease=${Boolean(ctrl.prerelease || channel === "canary")}`,
+            ].join("\n") + "\n";
+
+            console.log("Gate evaluation:\n" + out);
+            appendFileSync(process.env.GITHUB_OUTPUT, out);
+          '
+
+  test:
+    name: Unit & Integration Tests
+    needs: gate
+    if: ${{ needs.gate.outputs.action != 'skip' }}
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - name: Run test suite
+        run: bun test
+
+  build-windows:
+    name: Build Windows (win-x64)
+    needs: [gate, test]
+    if: ${{ (needs.gate.outputs.action == 'build' || needs.gate.outputs.action == 'release-ota') && needs.gate.outputs.win_enabled == 'true' }}
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - name: Install Hutch & Electrobun Devkit
+        run: |
+          bun install -g hutch
+          hutch install
+
+      - name: Build Windows Release & All-in-One Installer + Portable ZIP
+        run: bun scripts/release.ts ${{ needs.gate.outputs.channel }}
+
+      - name: Upload Windows Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: AnimeCinema-win-x64
+          path: |
+            artifacts/AnimeCinema-Setup-win-x64.exe
+            artifacts/AnimeCinema-Portable-win-x64.zip
+            artifacts/*-win-x64-*
+
+  build-linux:
+    name: Build Linux (linux-x64)
+    needs: [gate, test]
+    if: ${{ (needs.gate.outputs.action == 'build' || needs.gate.outputs.action == 'release-ota') && needs.gate.outputs.linux_enabled == 'true' }}
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Linux System Dependencies (WebKitGTK & GTK3)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            curl unzip xz-utils zstd build-essential pkg-config \
+            libgtk-3-dev libwebkit2gtk-4.1-dev libayatana-appindicator3-dev \
+            librsvg2-dev patchelf
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - name: Install Hutch & Electrobun Devkit
+        run: |
+          bun install -g hutch
+          hutch install
+
+      - name: Build Linux Release & OTA Bundle
+        run: bun scripts/release.ts ${{ needs.gate.outputs.channel }}
+
+      - name: Upload Linux Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: AnimeCinema-linux-x64
+          path: |
+            artifacts/*-linux-x64-*
+
+  publish-ota-release:
+    name: Publish GitHub Release & OTA Feed
+    needs: [gate, build-windows, build-linux]
+    if: ${{ always() && needs.gate.outputs.action == 'release-ota' && (needs.build-windows.result == 'success' || needs.build-linux.result == 'success') }}
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - name: Download Built Artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+          merge-multiple: true
+
+      - name: Extract Release Notes from CHANGELOG.md
+        run: |
+          bun scripts/changelog.ts "${{ needs.gate.outputs.version }}" release-notes.md
+          cat release-notes.md
+
+      - name: Create / Update GitHub Release (OTA Feed Endpoint)
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ needs.gate.outputs.version }}
+          name: AnimeCinema v${{ needs.gate.outputs.version }}
+          body_path: release-notes.md
+          draft: ${{ needs.gate.outputs.draft == 'true' }}
+          prerelease: ${{ needs.gate.outputs.prerelease == 'true' }}
+          files: |
+            release-assets/*
+            CHANGELOG.md
+

@@ -1,0 +1,24 @@
+# Changelog
+
+All notable changes to **AnimeCinema Desktop** are documented in this file.
+When `hutch run release` runs, the matching version section below is automatically embedded into `stable-win-x64-update.json` (and `stable-linux-x64-update.json`) so users see the changelog directly inside the in-app **OTA Update Dock** before downloading or installing.
+
+---
+
+## [1.0.0] - 2026-11-27
+
+### Added
+- **Desktop Anime Discovery & Library**:
+  - Spotlight Hero banner, quick genre discovery strip, local **Continue Watching** rail, and **Trending / Most Popular / Upcoming** carousels powered by **AniList GraphQL** with Stale-While-Revalidate (SWR) SQLite caching.
+  - Debounced **Search & Discover** view with 15 genres, 4 formats (`TV`, `MOVIE`, `OVA`, `ONA`), and 4 sort modes.
+  - **Anime Details** page with next-airing episode countdown, studio/season/duration specs, related seasons rail, and **AniZip** (`api.ani.zip`) episode metadata grouped into 50-episode range chips with instant search filtering.
+- **Sandboxed Cinema Player & 5-Layer Ad-Shield**:
+  - Out-of-process `<electrobun-webview sandbox>` player with 4 streaming servers (**MegaBuzz**, **AnimeEmbed**, **TryEmbed**, **Vidnest**), `DUB`/`SUB` audio toggle, monotonic watch progress sync, and auto-next episode advancement.
+  - All-frame WebView2 preload ad-blocker locking `window.open` & `iframe.contentWindow.open`, neutralizing programmatic `.click()` popups, intercepting capture-phase click-hijack overlays, stripping ad slots, and bridging HTML5 `requestFullscreen` to true full-viewport window fullscreen.
+- **14 Studio-Grade Themes & Custom Window Chrome**:
+  - Frameless themed titlebar (`titleBarStyle: "hiddenInset"`) with native drag regions and custom Minimize/Maximize/Close window controls.
+  - 14 curated anime palettes (*Crimson Noir*, *Eva Unit-01*, *Gojo Infinity*, *Miku Cyber*, *Super Saiyan*, *Sakura Bloom*, *Emerald Forest*, *Shonen Flame*, *Synthwave 84*, *Neo-Tokyo 88*, *Edgerunner*, *Bebop Brass*, *Ghibli Meadow*, *Obsidian Studio*), plus *Dynamic RGB*, *Live RGB Cycle*, and Dark/Light schemes.
+- **Interactive OTA Updates, All-in-One Installer & Portable Mode**:
+  - Non-blocking background OTA updater with topbar status pill, floating progress dock, automatic changelog notes display, and user choice to **Apply & Restart Now** or **Apply on App Close**.
+  - Single-file Windows All-in-One GUI Setup (`AnimeCinema-Setup-win-x64.exe`) with custom directory picker and Standalone Portable Edition (`AnimeCinema-Portable-win-x64.zip`).
+
