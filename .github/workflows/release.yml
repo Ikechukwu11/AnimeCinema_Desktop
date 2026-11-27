@@ -205,10 +205,10 @@ jobs:
       - name: Filter Assets for Normal Release vs OTA Release
         if: ${{ needs.gate.outputs.action == 'release' }}
         run: |
-          # For a normal 'release' (non-OTA), remove *-update.json and *-checksum.json
-          # so the installers & portable ZIP are published to GitHub Releases without
-          # triggering in-app OTA update notifications on existing clients.
-          rm -f release-assets/*-update.json release-assets/*-checksum.json
+          # For a normal 'release' (non-OTA), remove *-update.json, *-checksum.json, and *.tar.zst
+          # so only the installers (AnimeCinema-Setup-win-x64.exe) & Portable ZIP are published
+          # to GitHub Releases without triggering in-app OTA update notifications.
+          rm -f release-assets/*-update.json release-assets/*-checksum.json release-assets/*.tar.zst
           ls -la release-assets/
 
       - name: Extract Release Notes from CHANGELOG.md

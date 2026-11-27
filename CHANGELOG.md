@@ -5,6 +5,18 @@ When `hutch run release` runs, the matching version section below is automatical
 
 ---
 
+## [1.0.1] - 2026-11-28
+
+### Fixed & Improved
+- **OTA Release Feed Reconciliation**:
+  - Gracefully reconciles non-OTA GitHub Releases (when `stable-win-x64-update.json` is omitted and returns `HTTP 404`) by querying the GitHub Releases API so users on the latest version see *"You are running the latest version"* instead of a `404` feed error.
+  - Prevents redundant same-version update prompts when comparing local vs. remote build hashes; OTA update notifications now trigger strictly on newer semantic versions.
+- **CI/CD & Release Pipeline**:
+  - Wired official Blackboard Hutch CLI installers (`hutch.blackboard.sh`) for Windows and Linux GitHub Actions runners.
+  - Added distinct `"build"`, `"release"` (normal installer-only GitHub Release), and `"release-ota"` (full installer + in-app OTA feed) action modes in `release-control.json`.
+
+---
+
 ## [1.0.0] - 2026-11-27
 
 ### Added

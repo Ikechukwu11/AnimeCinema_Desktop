@@ -341,6 +341,29 @@ export class OtaUpdaterService {
 				const res = await fetch(`${manifestUrl}?cache=${Date.now()}`, {
 					headers: { Accept: "application/json" },
 				});
+
+				// Reconcile HTTP 404 on GitHub Releases when a release was published in normal
+				// 'release' mode (without *-update.json) or when no OTA release has been published yet.
+				if (res.status === 404) {
+					const ghReconciled = await this.reconcileGitHubReleaseWithoutManifest(
+						activeBaseUrl,
+						channel,
+						platform,
+						arch,
+					);
+					if (ghReconciled) {
+						return ghReconciled;
+					}
+					return this.patchState({
+						phase: "up-to-date",
+						availableVersion: null,
+						availableHash: null,
+						statusMessage: `You are running the latest version (v${this.state.currentVersion}).`,
+						errorMessage: null,
+						lastCheckedAt: new Date().toISOString(),
+					});
+				}
+
 				if (!res.ok) {
 					throw new Error(`Update server returned HTTP ${res.status}`);
 				}
@@ -351,14 +374,8 @@ export class OtaUpdaterService {
 				const isNewerVersion =
 					remoteVersion !== "" &&
 					compareSemver(remoteVersion, this.state.currentVersion) > 0;
-				const isDifferentHash =
-					remoteVersion === this.state.currentVersion &&
-					remoteHash !== "" &&
-					this.state.currentHash !== "dev-build" &&
-					this.state.currentHash !== "local-dev" &&
-					remoteHash !== this.state.currentHash;
 
-				if (isNewerVersion || isDifferentHash) {
+				if (isNewerVersion) {
 					const artifactFile =
 						manifest.artifact?.file ||
 						`${channel}-${platform}-${arch}-AnimeCinema.tar.zst`;
@@ -457,6 +474,117 @@ export class OtaUpdaterService {
 			errorMessage: null,
 			lastCheckedAt: new Date().toISOString(),
 		});
+	}
+
+	private async reconcileGitHubReleaseWithoutManifest(
+		feedBaseUrl: string,
+		channel: string,
+		platform: string,
+		arch: string,
+	): Promise<OtaUpdateState | null> {
+		const ghMatch = feedBaseUrl.match(
+			/github\.com\/([^/]+)\/([^/]+)\/releases/i,
+		);
+		if (!ghMatch) return null;
+
+		const owner = ghMatch[1];
+		const repo = ghMatch[2]?.replace(/\.git$/i, "");
+		if (!owner || !repo) return null;
+
+		try {
+			const apiRes = await fetch(
+				`https://api.github.com/repos/${owner}/${repo}/releases/latest`,
+				{
+					headers: {
+						Accept: "application/vnd.github+json",
+						"User-Agent": "AnimeCinema-Desktop-OTA",
+					},
+				},
+			);
+
+			if (apiRes.status === 404) {
+				return this.patchState({
+					phase: "up-to-date",
+					availableVersion: null,
+					availableHash: null,
+					statusMessage: `You are running the latest version (v${this.state.currentVersion}).`,
+					errorMessage: null,
+					lastCheckedAt: new Date().toISOString(),
+				});
+			}
+			if (!apiRes.ok) return null;
+
+			const rel = (await apiRes.json()) as {
+				tag_name?: string;
+				name?: string;
+				body?: string;
+				published_at?: string;
+				assets?: Array<{
+					name?: string;
+					size?: number;
+					browser_download_url?: string;
+				}>;
+			};
+
+			const remoteVer = String(rel.tag_name || "")
+				.replace(/^v/i, "")
+				.trim();
+
+			if (!remoteVer || compareSemver(remoteVer, this.state.currentVersion) <= 0) {
+				return this.patchState({
+					phase: "up-to-date",
+					availableVersion: null,
+					availableHash: null,
+					statusMessage: `You are running the latest version (v${this.state.currentVersion}).`,
+					errorMessage: null,
+					lastCheckedAt: new Date().toISOString(),
+				});
+			}
+
+			// A newer GitHub Release exists! Check if it has a .tar.zst OTA bundle attached
+			const expectedTar = `${channel}-${platform}-${arch}-AnimeCinema.tar.zst`;
+			const tarAsset = (rel.assets || []).find(
+				(a) =>
+					a.name === expectedTar ||
+					(a.name?.endsWith(".tar.zst") && a.name.includes(platform)),
+			);
+
+			if (tarAsset?.browser_download_url) {
+				this.remoteArtifactUrl = tarAsset.browser_download_url;
+				this.patchState({
+					phase: "available",
+					availableVersion: remoteVer,
+					availableHash: null,
+					releaseNotes:
+						rel.body ||
+						`New release v${remoteVer} is available on GitHub Releases.`,
+					publishedAt: rel.published_at || null,
+					downloadProgress: 0,
+					bytesDownloaded: 0,
+					totalBytes: tarAsset.size || 0,
+					statusMessage: `Version ${remoteVer} is available!`,
+					errorMessage: null,
+					lastCheckedAt: new Date().toISOString(),
+				});
+
+				if (this.options.getAutoDownload()) {
+					void this.downloadUpdate();
+				}
+				return this.getState();
+			}
+
+			// Newer release was published as a normal installer-only release (no OTA .tar.zst)
+			return this.patchState({
+				phase: "up-to-date",
+				availableVersion: null,
+				availableHash: null,
+				statusMessage: `v${remoteVer} is available as a manual installer on GitHub Releases (current: v${this.state.currentVersion}).`,
+				errorMessage: null,
+				lastCheckedAt: new Date().toISOString(),
+			});
+		} catch {
+			return null;
+		}
 	}
 
 	async downloadUpdate(): Promise<OtaUpdateState> {

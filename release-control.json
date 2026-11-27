@@ -1,6 +1,6 @@
 {
 	"$schema": "./docs/release-control.schema.json",
-	"action": "release",
+	"action": "release-ota",
 	"channel": "stable",
 	"platforms": [
 		"win-x64"
