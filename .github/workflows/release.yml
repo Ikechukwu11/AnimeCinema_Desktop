@@ -121,9 +121,13 @@ jobs:
         with:
           bun-version: latest
 
-      - name: Install Hutch & Electrobun Devkit
+      - name: Install Hutch & Electrobun Devkit (Windows)
         run: |
-          bun install -g hutch
+          & ([scriptblock]::Create((irm https://hutch.blackboard.sh/hutch/install.ps1)))
+          $hutchBin = Join-Path $HOME ".hutch\bin"
+          Add-Content -Path $env:GITHUB_PATH -Value $hutchBin
+          $env:PATH = "$hutchBin;$env:PATH"
+          hutch --version
           hutch install
 
       - name: Build Windows Release & All-in-One Installer + Portable ZIP
@@ -160,9 +164,12 @@ jobs:
         with:
           bun-version: latest
 
-      - name: Install Hutch & Electrobun Devkit
+      - name: Install Hutch & Electrobun Devkit (Linux)
         run: |
-          bun install -g hutch
+          curl -fsSL https://hutch.blackboard.sh/hutch/install.sh | sh
+          echo "$HOME/.hutch/bin" >> $GITHUB_PATH
+          export PATH="$HOME/.hutch/bin:$PATH"
+          hutch --version
           hutch install
 
       - name: Build Linux Release & OTA Bundle

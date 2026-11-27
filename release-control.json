@@ -3,8 +3,7 @@
 	"action": "release",
 	"channel": "stable",
 	"platforms": [
-		"win-x64",
-		"linux-x64"
+		"win-x64"
 	],
 	"draft": false,
 	"prerelease": false,
