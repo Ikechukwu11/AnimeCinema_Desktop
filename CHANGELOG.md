@@ -5,6 +5,19 @@ When `hutch run release` runs, the matching version section below is automatical
 
 ---
 
+## [1.0.2] - 2026-11-28
+
+### Added & Improved
+- **MegaPlay (`megaplay.buzz`) Auto-Next**:
+  - Added `megacloud` channel and `watching-log` event handling with `"complete"` to `"ended"` normalization and near-end fallback so MegaPlay auto-advances to the next episode seamlessly alongside AnimeEmbed, TryEmbed, and Vidnest.
+- **Video Playback Keyboard Shortcuts & Watch Hint Bar**:
+  - Added non-conflicting shortcuts working both inside the video player and outer window: `Space` / `K` (Play/Pause), `J` / `L` (Seek -10s / +10s), `[` / `]` (Previous / Next Episode), `F` / `Esc` (Fullscreen / Exit Fullscreen), `T` (Theater Mode), and `R` (Reload Stream).
+  - Added an interactive keyboard shortcut hint strip directly below the Watch transport controls.
+- **Minimizable Floating OTA Update Dock**:
+  - Enabled minimizing/closing the floating bottom-right OTA update notification popup at any time—including while an update is actively downloading in the background—and added topbar pill click-to-toggle support.
+
+---
+
 ## [1.0.1] - 2026-11-28
 
 ### Fixed & Improved

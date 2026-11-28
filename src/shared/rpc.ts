@@ -381,6 +381,10 @@ export type AnimeCinemaRPC = ElectrobunRPCSchema & {
 				params: { force?: boolean } | undefined;
 				response: { isFullScreen: boolean };
 			};
+			playerCommand: {
+				params: { command: "toggle-play" | "seek-forward" | "seek-backward" };
+				response: { ok: boolean };
+			};
 			windowControl: {
 				params: { action: "minimize" | "maximize" | "close" | "getState" };
 				response: { isMaximized: boolean; isFullScreen: boolean };

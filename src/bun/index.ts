@@ -323,6 +323,10 @@ const rpc = BrowserView.defineRPC<AnimeCinemaRPC>({
 				mainWindow.setFullScreen(next);
 				return { isFullScreen: mainWindow.isFullScreen() };
 			},
+			playerCommand: ({ command }) => {
+				playerServer.queueCommand(command);
+				return { ok: true };
+			},
 			windowControl: ({ action }) => {
 				if (action === "minimize") {
 					mainWindow.minimize();

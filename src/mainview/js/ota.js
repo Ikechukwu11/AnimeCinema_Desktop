@@ -2,7 +2,8 @@ import { api, escapeHtml, onOtaStateChanged, showToast } from "./rpc.js";
 import { icon } from "./icons.js";
 
 let latestOtaState = null;
-let dockDismissedForPhase = null;
+let isDockMinimized = false;
+let lastPhaseKey = null;
 
 function formatMegabytes(bytes) {
 	if (!bytes || bytes <= 0) return "";
@@ -14,13 +15,29 @@ export function getLatestOtaState() {
 }
 
 export function showOtaDock() {
-	dockDismissedForPhase = null;
+	isDockMinimized = false;
 	if (latestOtaState) {
-		renderOtaWidgets(latestOtaState);
+		renderOtaWidgets(latestOtaState, true);
 	}
 }
 
-function renderOtaWidgets(state) {
+export function minimizeOtaDock() {
+	isDockMinimized = true;
+	const dock = document.getElementById("ota-dock-root");
+	if (dock) {
+		dock.classList.add("hidden");
+	}
+}
+
+export function toggleOtaDock() {
+	if (isDockMinimized) {
+		showOtaDock();
+	} else {
+		minimizeOtaDock();
+	}
+}
+
+function renderOtaWidgets(state, forceFullRebuild = false) {
 	latestOtaState = state;
 	const pill = document.getElementById("topbar-ota-pill");
 	const dock = document.getElementById("ota-dock-root");
@@ -48,22 +65,50 @@ function renderOtaWidgets(state) {
 	// 2. Update Floating Non-Blocking OTA Dock (persists while navigating between pages)
 	if (!dock) return;
 
-	const shouldShowDock =
-		(state.phase === "available" ||
-			state.phase === "downloading" ||
-			state.phase === "ready" ||
-			state.phase === "applying") &&
-		dockDismissedForPhase !== `${state.phase}:${state.availableVersion || ""}`;
+	const isActivePhase =
+		state.phase === "available" ||
+		state.phase === "downloading" ||
+		state.phase === "ready" ||
+		state.phase === "applying";
 
-	if (!shouldShowDock) {
+	if (!isActivePhase || isDockMinimized) {
 		dock.classList.add("hidden");
-		dock.innerHTML = "";
+		if (!isActivePhase) {
+			dock.innerHTML = "";
+			lastPhaseKey = null;
+		}
 		return;
 	}
 
 	dock.classList.remove("hidden");
 
 	const ver = escapeHtml(state.availableVersion || "next");
+	const phaseKey = `${state.phase}:${ver}:${Boolean(state.deferredToExit)}`;
+
+	// Surgical update during downloading so clicking Minimize / Close is never interrupted by 120ms progress ticks!
+	if (
+		!forceFullRebuild &&
+		state.phase === "downloading" &&
+		lastPhaseKey === phaseKey &&
+		dock.querySelector("#ota-dock-progress-fill")
+	) {
+		const pct = Math.max(0, Math.min(100, Number(state.downloadProgress || 0)));
+		const progressBytes =
+			state.totalBytes > 0
+				? `${formatMegabytes(state.bytesDownloaded)} / ${formatMegabytes(state.totalBytes)}`
+				: `${pct}%`;
+		const subEl = dock.querySelector("#ota-dock-progress-text");
+		const fillEl = dock.querySelector("#ota-dock-progress-fill");
+		if (subEl) {
+			subEl.textContent = `You can keep browsing & watching — downloading in background (${progressBytes})`;
+		}
+		if (fillEl) {
+			fillEl.style.width = `${pct}%`;
+		}
+		return;
+	}
+
+	lastPhaseKey = phaseKey;
 	const notes = state.releaseNotes
 		? `<div class="ota-dock-notes">${escapeHtml(state.releaseNotes)}</div>`
 		: "";
@@ -78,7 +123,7 @@ function renderOtaWidgets(state) {
 						<strong>Update Available • v${ver}</strong>
 						${sizeText ? `<span class="badge-soft" style="font-size:10.5px;padding:2px 7px;">${escapeHtml(sizeText)}</span>` : ""}
 					</div>
-					<button type="button" class="icon-btn-sm" data-ota-action="dismiss" title="Hide banner">✕</button>
+					<button type="button" class="icon-btn-sm" data-ota-action="dismiss" title="Minimize to topbar">—</button>
 				</div>
 				<div class="ota-dock-sub">${escapeHtml(state.statusMessage)}</div>
 				${notes}
@@ -87,7 +132,7 @@ function renderOtaWidgets(state) {
 						${icon("download")} Download in Background
 					</button>
 					<button type="button" class="btn btn-surface btn-sm" data-ota-action="dismiss">
-						Later
+						Minimize
 					</button>
 				</div>
 			</div>
@@ -105,13 +150,18 @@ function renderOtaWidgets(state) {
 						<span class="ota-badge-dot is-pulse"></span>
 						<strong>Downloading v${ver}</strong>
 					</div>
-					<button type="button" class="icon-btn-sm" data-ota-action="dismiss" title="Minimize to topbar">✕</button>
+					<button type="button" class="icon-btn-sm" data-ota-action="dismiss" title="Minimize to topbar">—</button>
 				</div>
-				<div class="ota-dock-sub">
+				<div id="ota-dock-progress-text" class="ota-dock-sub">
 					You can keep browsing &amp; watching — downloading in background (${escapeHtml(progressBytes)})
 				</div>
 				<div class="progress-track" style="height:7px;margin-top:2px;">
-					<div class="progress-fill" style="width:${pct}%;transition:width 180ms ease;"></div>
+					<div id="ota-dock-progress-fill" class="progress-fill" style="width:${pct}%;transition:width 180ms ease;"></div>
+				</div>
+				<div class="ota-dock-actions" style="justify-content:flex-end;">
+					<button type="button" class="btn btn-surface btn-sm" data-ota-action="dismiss">
+						Minimize to Topbar
+					</button>
 				</div>
 			</div>
 		`;
@@ -123,7 +173,7 @@ function renderOtaWidgets(state) {
 						<span class="ota-badge-dot is-ready"></span>
 						<strong>Update v${ver} Ready to Install</strong>
 					</div>
-					<button type="button" class="icon-btn-sm" data-ota-action="dismiss" title="Minimize to topbar">✕</button>
+					<button type="button" class="icon-btn-sm" data-ota-action="dismiss" title="Minimize to topbar">—</button>
 				</div>
 				<div class="ota-dock-sub">
 					${
@@ -151,6 +201,7 @@ function renderOtaWidgets(state) {
 						<span class="ota-badge-dot is-pulse"></span>
 						<strong>Applying Update v${ver}...</strong>
 					</div>
+					<button type="button" class="icon-btn-sm" data-ota-action="dismiss" title="Minimize to topbar">—</button>
 				</div>
 				<div class="ota-dock-sub">${escapeHtml(state.statusMessage)}</div>
 			</div>
@@ -163,7 +214,7 @@ export async function initOtaUpdaterUi() {
 	const dock = document.getElementById("ota-dock-root");
 
 	pill?.addEventListener("click", () => {
-		showOtaDock();
+		toggleOtaDock();
 	});
 
 	dock?.addEventListener("click", async (e) => {
@@ -172,15 +223,12 @@ export async function initOtaUpdaterUi() {
 		const action = btn.getAttribute("data-ota-action");
 
 		if (action === "dismiss") {
-			if (latestOtaState) {
-				dockDismissedForPhase = `${latestOtaState.phase}:${latestOtaState.availableVersion || ""}`;
-				renderOtaWidgets(latestOtaState);
-			}
+			minimizeOtaDock();
 			return;
 		}
 
 		if (action === "download") {
-			dockDismissedForPhase = null;
+			isDockMinimized = false;
 			await api.downloadOtaUpdate();
 			return;
 		}
@@ -202,19 +250,24 @@ export async function initOtaUpdaterUi() {
 			showToast(
 				`Update v${nextState.availableVersion || ""} will install automatically when you close AnimeCinema.`,
 			);
-			dockDismissedForPhase = `${nextState.phase}:${nextState.availableVersion || ""}`;
+			minimizeOtaDock();
 			renderOtaWidgets(nextState);
 		}
 	});
 
 	onOtaStateChanged((state) => {
-		// Re-open dock automatically when transitioning from downloading -> ready
+		// Re-open dock automatically when transitioning from downloading -> ready so user knows it's ready
 		if (
 			latestOtaState &&
 			latestOtaState.phase === "downloading" &&
 			state.phase === "ready"
 		) {
-			dockDismissedForPhase = null;
+			isDockMinimized = false;
+		} else if (
+			(!latestOtaState || latestOtaState.phase === "checking" || latestOtaState.phase === "up-to-date") &&
+			state.phase === "available"
+		) {
+			isDockMinimized = false;
 		}
 		renderOtaWidgets(state);
 	});
@@ -222,10 +275,9 @@ export async function initOtaUpdaterUi() {
 	try {
 		const initial = await api.getOtaState();
 		if (initial) {
-			renderOtaWidgets(initial);
+			renderOtaWidgets(initial, true);
 		}
 	} catch {
 		// ignore startup ota fetch error
 	}
 }
-

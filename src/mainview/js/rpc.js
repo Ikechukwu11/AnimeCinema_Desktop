@@ -59,6 +59,7 @@ export const api = {
 	getCatalogConstants: () => req("getCatalogConstants"),
 	toggleFullscreen: (force) =>
 		req("toggleFullscreen", typeof force === "boolean" ? { force } : undefined),
+	playerCommand: (command) => req("playerCommand", { command }),
 	windowControl: (action) => req("windowControl", { action }),
 	getOtaState: () => req("getOtaState"),
 	checkForOtaUpdate: (params) => req("checkForOtaUpdate", params),

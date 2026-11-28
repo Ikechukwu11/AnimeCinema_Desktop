@@ -188,6 +188,20 @@ export async function renderWatchView(ctx) {
 				return;
 			}
 
+			if (payload.type === "player-shortcut") {
+				const act = String(payload.action || "");
+				if (act === "prev-episode" && currentEpisode > 1) {
+					await switchEpisode(currentEpisode - 1);
+				} else if (act === "next-episode" && currentEpisode < computeTotalEpisodes()) {
+					await switchEpisode(currentEpisode + 1);
+				} else if (act === "toggle-theater") {
+					toggleTheaterMode();
+				} else if (act === "reload-stream") {
+					await reloadCurrentStream();
+				}
+				return;
+			}
+
 			if (payload.type === "player-progress") {
 				const currentTime = Math.max(0, Math.round(Number(payload.currentTime || 0)));
 				const duration = Math.max(0, Math.round(Number(payload.duration || 0)));
@@ -244,8 +258,17 @@ export async function renderWatchView(ctx) {
 						<div style="display:flex;align-items:center;gap:8px;">
 							<button type="button" id="wp-reload-btn" class="icon-btn" title="Reload Stream (R)">${icon("refresh")}</button>
 							<button type="button" id="wp-theater-btn" class="icon-btn" title="Toggle Theater Mode (T)">${icon("theater")}</button>
-							<button type="button" id="wp-fullscreen-btn" class="icon-btn" title="Toggle Fullscreen (F)">${icon("expand")}</button>
+							<button type="button" id="wp-fullscreen-btn" class="icon-btn" title="Toggle Fullscreen (F / Esc)">${icon("expand")}</button>
 						</div>
+					</div>
+
+					<div class="watch-shortcuts-bar" aria-label="Keyboard shortcuts">
+						<span class="shortcut-hint"><kbd>Space</kbd> / <kbd>K</kbd> Play &amp; Pause</span>
+						<span class="shortcut-hint"><kbd>J</kbd> / <kbd>L</kbd> Seek ±10s</span>
+						<span class="shortcut-hint"><kbd>[</kbd> / <kbd>]</kbd> Prev / Next Ep</span>
+						<span class="shortcut-hint"><kbd>F</kbd> / <kbd>Esc</kbd> Fullscreen / Normal</span>
+						<span class="shortcut-hint"><kbd>T</kbd> Theater</span>
+						<span class="shortcut-hint"><kbd>R</kbd> Reload</span>
 					</div>
 				</div>
 
@@ -583,18 +606,41 @@ export async function renderWatchView(ctx) {
 			void setPlayerFullscreen(false);
 			return;
 		}
-		if (e.target && (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA")) {
+		const tag = e.target?.tagName?.toUpperCase?.() || "";
+		if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || e.target?.isContentEditable) {
 			return;
 		}
-		if (e.key === "[") {
+		if (e.ctrlKey || e.metaKey || e.altKey) {
+			return;
+		}
+
+		const lower = e.key.toLowerCase();
+		if (e.key === " " && tag !== "BUTTON") {
+			e.preventDefault();
+			void api.playerCommand("toggle-play");
+		} else if (lower === "k") {
+			e.preventDefault();
+			void api.playerCommand("toggle-play");
+		} else if (lower === "j") {
+			e.preventDefault();
+			void api.playerCommand("seek-backward");
+		} else if (lower === "l") {
+			e.preventDefault();
+			void api.playerCommand("seek-forward");
+		} else if (e.key === "[") {
+			e.preventDefault();
 			if (currentEpisode > 1) void switchEpisode(currentEpisode - 1);
 		} else if (e.key === "]") {
+			e.preventDefault();
 			if (currentEpisode < computeTotalEpisodes()) void switchEpisode(currentEpisode + 1);
-		} else if (e.key.toLowerCase() === "t" && !e.ctrlKey && !e.metaKey) {
+		} else if (lower === "t") {
+			e.preventDefault();
 			toggleTheaterMode();
-		} else if (e.key.toLowerCase() === "f" && !e.ctrlKey && !e.metaKey) {
+		} else if (lower === "f") {
+			e.preventDefault();
 			void toggleWindowFullscreen();
-		} else if (e.key.toLowerCase() === "r" && !e.ctrlKey && !e.metaKey) {
+		} else if (lower === "r") {
+			e.preventDefault();
 			void reloadCurrentStream();
 		}
 	};

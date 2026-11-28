@@ -1,6 +1,6 @@
 {
 	"name": "animecinema-desktop",
-	"version": "1.0.1",
+	"version": "1.0.2",
 	"description": "AnimeCinema desktop client for Windows built with Electrobun and Vanilla HTML/CSS/JS",
 	"scripts": {
 		"dev": "hutch electrobun dev --watch",

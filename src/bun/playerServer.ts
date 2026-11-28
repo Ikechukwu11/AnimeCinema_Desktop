@@ -28,6 +28,7 @@ export interface PlayerServerInstance {
 	sessionToken: string;
 	preloadScript: string;
 	buildPlayerUrl(params: PlayerUrlParams): string;
+	queueCommand(command: string): void;
 	stop(): void;
 }
 
@@ -405,9 +406,87 @@ export function buildPreloadScript(): string {
 							type: "exit-fullscreen"
 						});
 					}
+				} else if (data && data.__animecinema_shortcut && data.action) {
+					if (typeof window.__electrobunSendToHost === "function") {
+						window.__electrobunSendToHost({
+							type: "player-shortcut",
+							action: String(data.action)
+						});
+					}
 				}
 			} catch (_e) {}
 		});
+	}
+
+	// 7. Handle remote playback commands (Space / K / J / L) & forward global shortcuts ([ / ] / F / T / R / Esc)
+	// across all nested player iframes
+	function controlLocalVideo(cmd) {
+		try {
+			var videos = document.querySelectorAll("video");
+			for (var i = 0; i < videos.length; i++) {
+				var v = videos[i];
+				if (!v) continue;
+				if (cmd === "toggle-play") {
+					if (v.paused) {
+						var p = v.play();
+						if (p && typeof p.catch === "function") p.catch(function () {});
+					} else {
+						v.pause();
+					}
+				} else if (cmd === "seek-forward") {
+					v.currentTime = Math.min(v.duration || Infinity, (v.currentTime || 0) + 10);
+				} else if (cmd === "seek-backward") {
+					v.currentTime = Math.max(0, (v.currentTime || 0) - 10);
+				}
+			}
+			var subFrames = document.querySelectorAll("iframe");
+			for (var j = 0; j < subFrames.length; j++) {
+				try {
+					if (subFrames[j].contentWindow) {
+						subFrames[j].contentWindow.postMessage(
+							JSON.stringify({ __animecinema_cmd: cmd }),
+							"*"
+						);
+						if (cmd === "toggle-play") {
+							subFrames[j].contentWindow.postMessage(
+								JSON.stringify({ command: "play" }),
+								"*"
+							);
+						}
+					}
+				} catch (_e2) {}
+			}
+		} catch (_e) {}
+	}
+
+	window.addEventListener("message", function (event) {
+		try {
+			var data = typeof event.data === "string" ? JSON.parse(event.data) : event.data;
+			if (data && data.__animecinema_cmd) {
+				controlLocalVideo(String(data.__animecinema_cmd));
+			}
+		} catch (_e) {}
+	});
+
+	window.__animeCinemaControlVideo = controlLocalVideo;
+
+	function notifyHostShortcut(action) {
+		try {
+			if (window === window.top && typeof window.__electrobunSendToHost === "function") {
+				window.__electrobunSendToHost({
+					type: "player-shortcut",
+					action: action
+				});
+			} else if (window.top && window.top !== window) {
+				window.top.postMessage(
+					JSON.stringify({
+						__animecinema_shortcut: true,
+						action: action
+					}),
+					"*"
+				);
+			}
+		} catch (_e) {}
 	}
 
 	try {
@@ -487,7 +566,12 @@ export function buildPreloadScript(): string {
 		window.addEventListener(
 			"keydown",
 			function (e) {
-				if (e && e.key === "Escape" && (pseudoFsEl || window === window.top)) {
+				if (!e) return;
+				var tag = e.target && e.target.tagName ? e.target.tagName.toUpperCase() : "";
+				if (tag === "INPUT" || tag === "TEXTAREA" || (e.target && e.target.isContentEditable)) {
+					return;
+				}
+				if (e.key === "Escape") {
 					if (pseudoFsEl) {
 						applyPseudoFsStyle(pseudoFsEl, false);
 						pseudoFsEl = null;
@@ -506,6 +590,36 @@ export function buildPreloadScript(): string {
 							);
 						}
 					} catch (_e) {}
+					return;
+				}
+				if (e.ctrlKey || e.metaKey || e.altKey) return;
+
+				var key = e.key;
+				var lower = key.toLowerCase();
+				if (key === "[") {
+					e.preventDefault();
+					notifyHostShortcut("prev-episode");
+				} else if (key === "]") {
+					e.preventDefault();
+					notifyHostShortcut("next-episode");
+				} else if (lower === "f") {
+					e.preventDefault();
+					notifyFullscreenToggle();
+				} else if (lower === "t") {
+					e.preventDefault();
+					notifyHostShortcut("toggle-theater");
+				} else if (lower === "r") {
+					e.preventDefault();
+					notifyHostShortcut("reload-stream");
+				} else if (lower === "k") {
+					e.preventDefault();
+					controlLocalVideo("toggle-play");
+				} else if (lower === "j") {
+					e.preventDefault();
+					controlLocalVideo("seek-backward");
+				} else if (lower === "l") {
+					e.preventDefault();
+					controlLocalVideo("seek-forward");
 				}
 			},
 			true
@@ -763,6 +877,15 @@ function renderPlayerHtml(params: {
 						var d = payload.data || {};
 						currentTime = Number(d.currentTime || d.time || 0);
 						duration = Number(d.duration || 0);
+					} else if (payload.channel === "megacloud") {
+						eventName = payload.event || (payload.data && payload.data.event) || "timeupdate";
+						var md = payload.data || payload;
+						currentTime = Number(md.currentTime || md.time || 0);
+						duration = Number(md.duration || 0);
+					} else if (payload.type === "watching-log") {
+						eventName = payload.event || "timeupdate";
+						currentTime = Number(payload.currentTime || payload.time || 0);
+						duration = Number(payload.duration || 0);
 					} else if (payload.type === "PLAYER_EVENT" && payload.data) {
 						eventName = payload.data.event || "timeupdate";
 						currentTime = Number(
@@ -786,11 +909,40 @@ function renderPlayerHtml(params: {
 						);
 					}
 
+					// Normalize MegaPlay / MegaCloud "complete" event to "ended" so Auto-Next fires across all 4 servers
+					if (eventName === "complete" || eventName === "completed" || eventName === "finish") {
+						eventName = "ended";
+					}
+
+					// Also detect near-end completion on watching-log / time events when duration is known
+					if (
+						eventName !== "ended" &&
+						duration >= 60 &&
+						currentTime > 0 &&
+						duration - currentTime <= 1.5
+					) {
+						eventName = "ended";
+					}
+
 					if (currentTime > 0 || eventName === "ended" || eventName === "pause") {
 						sendProgressToHost(currentTime, duration, eventName);
 					}
 				} catch (_err) {}
 			});
+
+			// Poll local player server for remote keyboard commands when focus is in the outer app shell
+			setInterval(function () {
+				fetch("/poll-command", {
+					headers: { "X-Player-Token": META.token }
+				})
+					.then(function (r) { return r.ok ? r.json() : null; })
+					.then(function (res) {
+						if (res && res.command && typeof window.__animeCinemaControlVideo === "function") {
+							window.__animeCinemaControlVideo(res.command);
+						}
+					})
+					.catch(function () {});
+			}, 250);
 		})();
 	</script>
 </body>
@@ -802,12 +954,25 @@ export function startPlayerServer(options?: {
 }): PlayerServerInstance {
 	const sessionToken = crypto.randomUUID();
 	const preloadBody = buildPreloadScript();
+	const commandQueue: string[] = [];
 
 	const server = Bun.serve({
 		hostname: "127.0.0.1",
 		port: 0,
 		async fetch(req) {
 			const url = new URL(req.url);
+
+			if (req.method === "GET" && url.pathname === "/poll-command") {
+				const tokenHeader = req.headers.get("X-Player-Token");
+				if (tokenHeader !== sessionToken) {
+					return Response.json({ command: null }, { status: 403 });
+				}
+				const nextCmd = commandQueue.shift() ?? null;
+				return Response.json(
+					{ command: nextCmd },
+					{ headers: { "Cache-Control": "no-store" } },
+				);
+			}
 
 			if (req.method === "GET" && url.pathname === "/preload.js") {
 				return new Response(preloadBody, {
@@ -909,6 +1074,12 @@ export function startPlayerServer(options?: {
 				track: params.track,
 			});
 			return `${baseUrl}/player?${query.toString()}`;
+		},
+		queueCommand(command: string) {
+			commandQueue.push(command);
+			if (commandQueue.length > 10) {
+				commandQueue.shift();
+			}
 		},
 		stop() {
 			server.stop(true);
