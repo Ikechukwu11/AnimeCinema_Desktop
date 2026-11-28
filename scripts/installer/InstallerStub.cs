@@ -12,15 +12,15 @@ using Microsoft.Win32;
 [assembly: AssemblyTitle("AnimeCinema Setup")]
 [assembly: AssemblyDescription("AnimeCinema Desktop All-in-One Installer")]
 [assembly: AssemblyProduct("AnimeCinema")]
-[assembly: AssemblyVersion("1.0.2.0")]
-[assembly: AssemblyFileVersion("1.0.2.0")]
+[assembly: AssemblyVersion("1.0.3.0")]
+[assembly: AssemblyFileVersion("1.0.3.0")]
 
 namespace AnimeCinemaInstaller
 {
 	internal static class Program
 	{
 		public const string AppName = "AnimeCinema";
-		public const string AppVersion = "1.0.2";
+		public const string AppVersion = "1.0.3";
 		public const string AppId = "com.animecinema.desktop";
 		private static readonly byte[] MagicTrailer = System.Text.Encoding.ASCII.GetBytes("ACSETUP1");
 
@@ -495,7 +495,7 @@ namespace AnimeCinemaInstaller
 		public InstallerForm(string initialDir)
 		{
 			ExitCode = 0;
-			Text = "AnimeCinema v1.0.2 — Setup";
+			Text = "AnimeCinema v1.0.3 — Setup";
 			ClientSize = new Size(560, 415);
 			FormBorderStyle = FormBorderStyle.FixedDialog;
 			MaximizeBox = false;

@@ -4,7 +4,7 @@ export default {
 	app: {
 		name: "AnimeCinema",
 		identifier: "com.animecinema.desktop",
-		version: "1.0.2",
+		version: "1.0.3",
 		description: "Desktop anime discovery, tracking, and streaming client",
 	},
 	build: {

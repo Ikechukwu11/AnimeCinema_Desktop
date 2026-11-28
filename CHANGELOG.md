@@ -5,6 +5,12 @@ When `hutch run release` runs, the matching version section below is automatical
 
 ---
 
+## [1.0.3] - 2026-11-28
+
+### Fixed & Improved
+- feat: add profile and settings view with theme and playback preferences
+---
+
 ## [1.0.2] - 2026-11-28
 
 ### Added & Improved

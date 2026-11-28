@@ -195,34 +195,31 @@ export async function renderProfileView(ctx) {
 							</div>
 						</div>
 						<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-							${
-								otaState?.phase === "available"
-									? `<button type="button" id="prof-ota-download" class="btn btn-primary btn-sm">${icon("download")} Download v${escapeHtml(otaState.availableVersion || "")}</button>`
-									: ""
-							}
-							${
-								otaState?.phase === "ready"
-									? `
+							${otaState?.phase === "available"
+				? `<button type="button" id="prof-ota-download" class="btn btn-primary btn-sm">${icon("download")} Download v${escapeHtml(otaState.availableVersion || "")}</button>`
+				: ""
+			}
+							${otaState?.phase === "ready"
+				? `
 										<button type="button" id="prof-ota-apply-now" class="btn btn-primary btn-sm">${icon("sparkles")} Apply &amp; Restart Now</button>
 										<button type="button" id="prof-ota-defer-close" class="btn ${otaState.deferredToExit ? "btn-secondary" : "btn-surface"} btn-sm">
 											${otaState.deferredToExit ? icon("check") : icon("clock")}
 											${otaState.deferredToExit ? "Scheduled on Close" : "Apply on Close"}
 										</button>
 									`
-									: ""
-							}
+				: ""
+			}
 							<button type="button" id="prof-ota-check" class="btn btn-surface btn-sm" ${otaState?.phase === "checking" || otaState?.phase === "downloading" ? "disabled" : ""}>
 								${icon("refresh")} ${otaState?.phase === "checking" ? "Checking..." : "Check for Updates"}
 							</button>
-							<button type="button" id="prof-ota-simulate" class="btn btn-surface btn-sm" title="Test the interactive background OTA download & apply flow">
-								${icon("sparkles")} Simulate OTA
-							</button>
+							// <button type="button" id="prof-ota-simulate" class="btn btn-surface btn-sm" title="Test the interactive background OTA download & apply flow">
+							// 	${icon("sparkles")} Simulate OTA
+							// </button>
 						</div>
 					</div>
 
-					${
-						otaState?.phase === "downloading"
-							? `
+					${otaState?.phase === "downloading"
+				? `
 								<div style="display:flex;flex-direction:column;gap:6px;padding:10px 12px;border-radius:var(--radius-md);background:var(--theme-surface-variant);">
 									<div style="display:flex;justify-content:space-between;font-size:12px;font-weight:700;">
 										<span>${escapeHtml(otaState.statusMessage)}</span>
@@ -233,8 +230,8 @@ export async function renderProfileView(ctx) {
 									</div>
 								</div>
 							`
-							: ""
-					}
+				: ""
+			}
 
 					<div class="pref-row">
 						<div>
