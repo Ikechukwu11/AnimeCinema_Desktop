@@ -212,21 +212,38 @@ describe("AniZipService normalization", () => {
 describe("StreamProviderService", () => {
 	test("normalizes providers and tracks correctly", () => {
 		expect(Object.keys(STREAM_PROVIDERS)).toEqual([
+			"aniembed",
 			"megabuzz",
 			"animeembed",
 			"tryembed",
 			"vidnest",
 		]);
+		expect(normalizeProvider("aniembed")).toBe("aniembed");
 		expect(normalizeProvider("megaplay")).toBe("megabuzz");
 		expect(normalizeProvider("ANIMEEMBED")).toBe("animeembed");
-		expect(normalizeProvider("unknown_host")).toBe("megabuzz");
+		expect(normalizeProvider("unknown_host")).toBe("aniembed");
 
 		expect(normalizeTrack("SUB")).toBe("sub");
 		expect(normalizeTrack("dub")).toBe("dub");
 		expect(normalizeTrack("other")).toBe("dub");
 	});
 
-	test("builds exact embed URLs and navigation lock rules for all 4 providers", () => {
+	test("builds exact embed URLs and navigation lock rules for all 5 providers", () => {
+		const aniEmbed = buildStreamEmbed({
+			animeId: 154587,
+			episode: 5,
+			provider: "aniembed",
+			track: "dub",
+			resumeSeconds: 210,
+		});
+		expect(aniEmbed.url).toContain("https://aniembed.se/e/154587/5");
+		expect(aniEmbed.url).toContain("lang=dub");
+		expect(aniEmbed.url).toContain("autoplay=1");
+		expect(aniEmbed.url).toContain("hasPrev=1");
+		expect(aniEmbed.url).toContain("hasNext=1");
+		expect(aniEmbed.url).toContain("t=210");
+		expect(aniEmbed.base_url).toBe("https://aniembed.se");
+
 		const mega = buildStreamEmbed({
 			animeId: 154587,
 			episode: 5,
@@ -285,6 +302,7 @@ describe("StreamProviderService", () => {
 			expect(rules).toContain(`^*://*${kw}*`);
 		}
 
+		expect(isAllowedStreamUrl("https://aniembed.se/e/154587/1?lang=dub")).toBe(true);
 		expect(isAllowedStreamUrl("https://megaplay.buzz/stream/ani/154587/1/dub")).toBe(true);
 		expect(isAllowedStreamUrl("https://sub.tryembed.us.cc/embed/1")).toBe(true);
 		expect(isAllowedStreamUrl("https://evil-ad-site.example/bad")).toBe(false);

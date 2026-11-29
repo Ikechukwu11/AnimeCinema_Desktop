@@ -6,6 +6,13 @@ import type {
 } from "../../shared/rpc";
 
 export const STREAM_PROVIDERS: Record<StreamProviderKey, ProviderMeta> = {
+	aniembed: {
+		key: "aniembed",
+		label: "AniEmbed",
+		badge: "Default • Multi-Audio",
+		host: "aniembed.se",
+		description: "Fast AniList stream with timestamp resume, next/prev sync & multi-provider switch",
+	},
 	megabuzz: {
 		key: "megabuzz",
 		label: "MegaBuzz",
@@ -37,6 +44,7 @@ export const STREAM_PROVIDERS: Record<StreamProviderKey, ProviderMeta> = {
 };
 
 export const ALLOWED_STREAM_HOSTS: string[] = [
+	"aniembed.se",
 	"megaplay.buzz",
 	"animeembed.com",
 	"tryembed.com",
@@ -103,7 +111,7 @@ export function normalizeProvider(provider?: string | null): StreamProviderKey {
 	if (key in STREAM_PROVIDERS) {
 		return key as StreamProviderKey;
 	}
-	return "megabuzz";
+	return "aniembed";
 }
 
 export function normalizeTrack(track?: string | null): AudioTrack {
@@ -145,7 +153,16 @@ export function buildStreamEmbed(input: BuildStreamEmbedInput): StreamEmbedResul
 	const autoNext = input.autoNext === false ? 0 : 1;
 
 	let url: string;
-	if (providerKey === "animeembed") {
+	if (providerKey === "aniembed") {
+		const params = new URLSearchParams({
+			lang: trackKey,
+			autoplay: "1",
+			hasPrev: episodeNum > 1 ? "1" : "0",
+			hasNext: "1",
+		});
+		if (seconds > 0) params.set("t", String(seconds));
+		url = `https://aniembed.se/e/${input.animeId}/${episodeNum}?${params.toString()}`;
+	} else if (providerKey === "animeembed") {
 		const params = new URLSearchParams({
 			track: trackKey,
 			autoPlay: "1",

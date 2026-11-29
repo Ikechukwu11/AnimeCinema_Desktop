@@ -11,6 +11,17 @@ When `hutch run release` runs, the matching version section below is automatical
 - feat: add profile and settings view with theme and playback preferences
 ---
 
+## [1.0.3] - 2026-11-29
+
+### Added & Improved
+- **New Default Stream Server — AniEmbed (`aniembed.se`)**:
+  - Added **AniEmbed** (`https://aniembed.se/e/{ANILIST_ID}/{EPISODE}`) as the primary default streaming server alongside **MegaBuzz**, **AnimeEmbed**, **TryEmbed**, and **Vidnest**.
+  - Integrated AniEmbed's `postMessage` v1 protocol (`source: "aniembed"`) for live watch progress sync (`progress`, `pause`, `seeked`, `ended`), timestamp resume (`t`), and native in-player `next` / `previous` episode navigation controls (`hasPrev=1&hasNext=1`).
+- **Default Audio Track (`DUB`)**:
+  - Standardized default audio preference to **`DUB`** across all 5 streaming servers (`lang=dub` on AniEmbed, `track=dub` on AnimeEmbed, and `/dub` path routing on MegaBuzz, TryEmbed, and Vidnest).
+
+---
+
 ## [1.0.2] - 2026-11-28
 
 ### Added & Improved

@@ -8,6 +8,7 @@ export type WatchlistStatus =
 	| "dropped";
 
 export type StreamProviderKey =
+	| "aniembed"
 	| "megabuzz"
 	| "animeembed"
 	| "tryembed"

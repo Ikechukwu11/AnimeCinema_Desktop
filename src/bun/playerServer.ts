@@ -786,7 +786,7 @@ function renderPlayerHtml(params: {
 				showLoading();
 				META.animeId = Number(nextConfig.animeId || META.animeId || 0);
 				META.episode = Number(nextConfig.episode || META.episode || 1);
-				META.provider = String(nextConfig.provider || META.provider || "megabuzz");
+				META.provider = String(nextConfig.provider || META.provider || "aniembed");
 				META.track = nextConfig.track === "sub" ? "sub" : "dub";
 				lastSentEpochMs = 0;
 
@@ -872,7 +872,31 @@ function renderPlayerHtml(params: {
 					var duration = 0;
 					var eventName = "timeupdate";
 
-					if (payload.channel === "animeembed" || payload.channel === "tryembed") {
+					if (payload.source === "aniembed") {
+						var aniEvent = String(payload.name || payload.event || "");
+						if (aniEvent === "next") {
+							if (typeof window.__electrobunSendToHost === "function") {
+								window.__electrobunSendToHost({
+									type: "player-shortcut",
+									action: "next-episode"
+								});
+							}
+							return;
+						}
+						if (aniEvent === "previous" || aniEvent === "prev") {
+							if (typeof window.__electrobunSendToHost === "function") {
+								window.__electrobunSendToHost({
+									type: "player-shortcut",
+									action: "prev-episode"
+								});
+							}
+							return;
+						}
+						eventName = aniEvent || "progress";
+						var ad = payload.data || {};
+						currentTime = Number(ad.currentTime || ad.time || ad.timestamp || ad.watched || 0);
+						duration = Number(ad.duration || 0);
+					} else if (payload.channel === "animeembed" || payload.channel === "tryembed") {
 						eventName = payload.event || "progress";
 						var d = payload.data || {};
 						currentTime = Number(d.currentTime || d.time || 0);
@@ -1001,7 +1025,7 @@ export function startPlayerServer(options?: {
 
 				const animeId = Math.max(0, Math.trunc(Number(url.searchParams.get("animeId") || 0)));
 				const episode = Math.max(1, Math.trunc(Number(url.searchParams.get("episode") || 1)));
-				const provider = url.searchParams.get("provider") || "megabuzz";
+				const provider = url.searchParams.get("provider") || "aniembed";
 				const track = url.searchParams.get("track") === "sub" ? "sub" : "dub";
 
 				return new Response(
@@ -1040,7 +1064,7 @@ export function startPlayerServer(options?: {
 					options?.onProgress?.({
 						animeId,
 						episode,
-						provider: String(body.provider || "megabuzz"),
+						provider: String(body.provider || "aniembed"),
 						track: body.track === "sub" ? "sub" : "dub",
 						currentTime: Math.max(0, Math.round(Number(body.currentTime || 0))),
 						duration: Math.max(0, Math.round(Number(body.duration || 0))),

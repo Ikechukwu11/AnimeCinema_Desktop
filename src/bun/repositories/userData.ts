@@ -175,7 +175,7 @@ export const DEFAULT_OTA_FEED_URL =
 	"https://github.com/Ikechukwu11/AnimeCinema_Desktop/releases/latest/download";
 
 const DEFAULT_PREFERENCES: AppPreferences = {
-	defaultProvider: "megabuzz",
+	defaultProvider: "aniembed",
 	defaultTrack: "dub",
 	autoNext: true,
 	autoSkip: true,
@@ -329,7 +329,7 @@ export class LocalSqliteUserDataRepository implements UserDataRepository {
 		const episode = Math.max(1, Math.trunc(input.episode));
 		const currentTime = Math.max(0, Math.round(input.currentTime));
 		const duration = Math.max(0, Math.round(input.duration));
-		const provider = (input.provider || "megabuzz").trim().toLowerCase();
+		const provider = (input.provider || "aniembed").trim().toLowerCase();
 		const track = input.track === "sub" ? "sub" : "dub";
 		const title = input.title?.trim() || null;
 		const coverImage = input.coverImage?.trim() || null;
@@ -466,11 +466,13 @@ export class LocalSqliteUserDataRepository implements UserDataRepository {
 	getPreferences(): AppPreferences {
 		const rawProvider = this.getPreference("defaultProvider", DEFAULT_PREFERENCES.defaultProvider);
 		const defaultProvider: StreamProviderKey =
+			rawProvider === "aniembed" ||
+			rawProvider === "megabuzz" ||
 			rawProvider === "animeembed" ||
 			rawProvider === "tryembed" ||
 			rawProvider === "vidnest"
 				? rawProvider
-				: "megabuzz";
+				: "aniembed";
 
 		const rawTrack = this.getPreference("defaultTrack", DEFAULT_PREFERENCES.defaultTrack);
 		const defaultTrack: AudioTrack = rawTrack === "sub" ? "sub" : "dub";

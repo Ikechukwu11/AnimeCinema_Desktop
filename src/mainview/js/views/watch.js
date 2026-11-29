@@ -11,7 +11,7 @@ export async function renderWatchView(ctx) {
 	const providers = ctx.constants?.providers || {};
 	const prefs = await api.getPreferences();
 
-	let provider = prefs.defaultProvider || "megabuzz";
+	let provider = prefs.defaultProvider || "aniembed";
 	let track = prefs.defaultTrack || "dub";
 	let autoNext = prefs.autoNext !== false;
 	let anime = await api.getCachedDetails(animeId).catch(() => null);

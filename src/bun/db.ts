@@ -42,7 +42,7 @@ function initSchema(db: Database): void {
 			progress INTEGER NOT NULL DEFAULT 0,
 			timestamp INTEGER NOT NULL DEFAULT 0,
 			duration INTEGER NOT NULL DEFAULT 0,
-			provider TEXT NOT NULL DEFAULT 'megabuzz',
+			provider TEXT NOT NULL DEFAULT 'aniembed',
 			track TEXT NOT NULL DEFAULT 'dub',
 			created_at TEXT NOT NULL,
 			updated_at TEXT NOT NULL,
